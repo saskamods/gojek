@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gojek Mandiri</string>
+    <string name="title_activity_main">Gojek Mandiri</string>
+    <string name="package_name">com.aedstudiocreative.gojekmandiri</string>
+    <string name="custom_url_scheme">com.aedstudiocreative.gojekmandiri</string>
+</resources>

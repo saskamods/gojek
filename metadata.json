@@ -1,0 +1,6 @@
+{
+  "name": "Gojek Mandiri",
+  "description": "Aplikasi ojek mandiri dengan desain transparan, pencarian driver terdekat dari lokasi pemesan, chat langsung via WhatsApp, dan manajemen akun driver khusus admin.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

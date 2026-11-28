@@ -1,0 +1,281 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Registered administrator allowed to create and manage driver accounts.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified Google email address of the administrator."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "name", "createdAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Public operational listing of a Gojek Mandiri driver created exclusively by the application admin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Driver display name."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 20,
+          "pattern": "^62[0-9]{7,16}$",
+          "description": "WhatsApp number in 62xxxxxxxxx format for direct customer chat."
+        },
+        "vehicleModel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Motorcycle model used by the driver."
+        },
+        "plateNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "description": "Vehicle license plate number."
+        },
+        "areaName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Primary service neighborhood or base point name."
+        },
+        "lat": {
+          "type": "number",
+          "description": "Driver latitude coordinate."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Driver longitude coordinate."
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "Whether the driver is currently accepting ride requests."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the driver account is enabled by the admin."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who created this driver account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "name",
+        "whatsappNumber",
+        "vehicleModel",
+        "plateNumber",
+        "areaName",
+        "lat",
+        "lng",
+        "isAvailable",
+        "isActive",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DriverAccount": {
+      "title": "DriverAccount",
+      "description": "Admin-only private driver registration record (isolated PII and admin notes).",
+      "type": "object",
+      "properties": {
+        "driverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference ID matching the public driver document."
+        },
+        "driverEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Registered driver email."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full legal name recorded by admin."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 20,
+          "pattern": "^62[0-9]{7,16}$",
+          "description": "Driver WhatsApp number."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Internal admin verification or operational notes."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Admin-controlled account status."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who registered this account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "driverId",
+        "driverEmail",
+        "fullName",
+        "whatsappNumber",
+        "notes",
+        "accountStatus",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderLog": {
+      "title": "OrderLog",
+      "description": "Ride order history logged when a signed-in customer initiates WhatsApp chat with a nearby driver.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the customer who initiated the order."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the customer."
+        },
+        "driverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the selected nearby driver."
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Name of the selected driver."
+        },
+        "pickupLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Pickup location description."
+        },
+        "destinationLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Destination location description."
+        },
+        "distanceKm": {
+          "type": "number",
+          "description": "Calculated distance in kilometers between customer and driver."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["whatsapp_initiated", "completed", "cancelled"],
+          "description": "Current order log status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was logged."
+        }
+      },
+      "required": [
+        "customerId",
+        "customerName",
+        "driverId",
+        "driverName",
+        "pickupLabel",
+        "destinationLabel",
+        "distanceKm",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
+      },
+      "description": "Admin directory controlling access to driver account creation."
+    },
+    "/drivers/{driverId}": {
+      "schema": {
+        "$ref": "#/entities/Driver"
+      },
+      "description": "Active driver listings searchable by customers; writable only by admins."
+    },
+    "/driver_accounts/{driverId}": {
+      "schema": {
+        "$ref": "#/entities/DriverAccount"
+      },
+      "description": "Admin-only private driver account records isolated from customer reads."
+    },
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/OrderLog"
+      },
+      "description": "Customer ride logs created when initiating WhatsApp chat with an active nearby driver."
+    }
+  }
+}

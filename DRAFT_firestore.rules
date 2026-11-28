@@ -1,0 +1,254 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'saskamods@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isAssignedDriver(driverId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/driver_accounts/$(driverId))
+        && get(/databases/$(database)/documents/driver_accounts/$(driverId)).data.driverEmail == request.auth.token.email;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidWhatsapp(phone) {
+      return phone is string && phone.size() >= 9 && phone.size() <= 20 && phone.matches('^62[0-9]{7,16}$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'name', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'createdAt'])
+        && isValidEmail(data.email)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDriver(data) {
+      return data.keys().hasAll([
+          'name', 'whatsappNumber', 'vehicleModel',
+          'plateNumber', 'areaName', 'lat', 'lng',
+          'isAvailable', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'whatsappNumber', 'vehicleModel',
+          'plateNumber', 'areaName', 'lat', 'lng',
+          'isAvailable', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && isValidWhatsapp(data.whatsappNumber)
+        && data.vehicleModel is string && data.vehicleModel.size() >= 2 && data.vehicleModel.size() <= 60
+        && data.plateNumber is string && data.plateNumber.size() >= 3 && data.plateNumber.size() <= 20
+        && data.areaName is string && data.areaName.size() >= 2 && data.areaName.size() <= 80
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.isAvailable is bool
+        && data.isActive is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDriverAccount(data) {
+      return data.keys().hasAll([
+          'driverId', 'driverEmail', 'fullName', 'whatsappNumber',
+          'notes', 'accountStatus', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'driverId', 'driverEmail', 'fullName', 'whatsappNumber',
+          'notes', 'accountStatus', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.driverId)
+        && isValidEmail(data.driverEmail)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && isValidWhatsapp(data.whatsappNumber)
+        && data.notes is string && data.notes.size() <= 300
+        && data.accountStatus in ['active', 'suspended']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderLog(data) {
+      return data.keys().hasAll([
+          'customerId', 'customerName', 'driverId', 'driverName',
+          'pickupLabel', 'destinationLabel', 'distanceKm', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'customerId', 'customerName', 'driverId', 'driverName',
+          'pickupLabel', 'destinationLabel', 'distanceKm', 'status', 'createdAt'
+        ])
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80
+        && isValidId(data.driverId)
+        && data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 80
+        && data.pickupLabel is string && data.pickupLabel.size() >= 2 && data.pickupLabel.size() <= 160
+        && data.destinationLabel is string && data.destinationLabel.size() >= 2 && data.destinationLabel.size() <= 160
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 5000
+        && data.status in ['whatsapp_initiated', 'completed', 'cancelled']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdmin(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdmin(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email']);
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Public Active Driver Listings (Admin-created; driver may self-update availability and live coordinates)
+    match /drivers/{driverId} {
+      allow get: if isValidId(driverId) && (
+        existing().isActive == true
+        || isAdmin()
+        || isAssignedDriver(driverId)
+      );
+      allow list: if existing().isActive == true
+        || isBootstrappedAdmin();
+
+      allow create: if isValidId(driverId)
+        && isAdmin()
+        && isValidDriver(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(driverId)
+        && isValidDriver(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'whatsappNumber', 'vehicleModel', 'plateNumber',
+              'areaName', 'lat', 'lng', 'isAvailable', 'isActive', 'updatedAt'
+            ])
+          )
+          || (
+            isAssignedDriver(driverId)
+            && existing().isActive == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'isAvailable', 'lat', 'lng', 'areaName', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(driverId) && isAdmin();
+    }
+
+    // Private Driver Accounts (Admin-managed; assigned driver can read own record for login verification)
+    match /driver_accounts/{driverId} {
+      allow get: if isValidId(driverId) && (
+        isAdmin()
+        || (isVerifiedUser() && existing().driverEmail == request.auth.token.email)
+      );
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && existing().driverEmail == request.auth.token.email);
+      allow create: if isValidId(driverId)
+        && isAdmin()
+        && isValidDriverAccount(incoming())
+        && incoming().driverId == driverId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/drivers/$(driverId));
+      allow update: if isValidId(driverId)
+        && isAdmin()
+        && isValidDriverAccount(incoming())
+        && incoming().driverId == existing().driverId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['driverEmail', 'fullName', 'whatsappNumber', 'notes', 'accountStatus', 'updatedAt']);
+      allow delete: if isValidId(driverId) && isAdmin();
+    }
+
+    // Customer Order Logs (created when signed-in customer initiates WhatsApp chat)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin()
+        || (isVerifiedUser() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isBootstrappedAdmin()
+        || (isVerifiedUser() && existing().customerId == request.auth.uid);
+
+      allow create: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidOrderLog(incoming())
+        && incoming().customerId == request.auth.uid
+        && incoming().status == 'whatsapp_initiated'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/drivers/$(incoming().driverId))
+        && get(/databases/$(database)/documents/drivers/$(incoming().driverId)).data.isActive == true;
+
+      allow update: if isValidId(orderId)
+        && isValidOrderLog(incoming())
+        && incoming().customerId == existing().customerId
+        && incoming().driverId == existing().driverId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && existing().customerId == request.auth.uid
+            && existing().status == 'whatsapp_initiated'
+            && incoming().status in ['completed', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          )
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+  }
+}
